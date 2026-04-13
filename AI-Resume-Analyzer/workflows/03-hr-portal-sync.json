@@ -1,0 +1,163 @@
+{
+  "name": "Workflow 3: Smart Response Handler",
+  "nodes": [
+    {
+      "parameters": {
+        "httpMethod": "POST",
+        "path": "decision-handler",
+        "options": {}
+      },
+      "name": "Webhook (Decision)",
+      "type": "n8n-nodes-base.webhook",
+      "position": [
+        -944,
+        208
+      ],
+      "typeVersion": 1,
+      "id": "cb589971-44b3-4b1b-87d9-df4efb23154f",
+      "webhookId": "bc6d7cbf-a860-421e-81e8-a28b4205700e"
+    },
+    {
+      "parameters": {
+        "operation": "executeQuery",
+        "query": "UPDATE applications SET status = $1, ai_score = $2, ai_reasoning = $3 WHERE id = $4 RETURNING *;",
+        "options": {
+          "queryReplacement": "={{ $json.body.decision }}, {{ $json.body.score }}, {{ $json.body.reasoning }}, {{ $json.body.application_id }}"
+        }
+      },
+      "name": "Postgres: Update App",
+      "type": "n8n-nodes-base.postgres",
+      "position": [
+        -752,
+        208
+      ],
+      "typeVersion": 2.2,
+      "id": "4d215c2f-62bf-4055-a01b-d23d2c598303",
+      "credentials": {
+        "postgres": {
+          "id": "REPLACED_POSTGRES_CREDENTIAL_ID",
+          "name": "Postgres account"
+        }
+      }
+    },
+    {
+      "parameters": {
+        "dataType": "string",
+        "value1": "={{ $json.status }}",
+        "rules": {
+          "rules": [
+            {
+              "value2": "shortlist"
+            },
+            {
+              "value2": "reject",
+              "output": 1
+            }
+          ]
+        }
+      },
+      "name": "Switch: Decision",
+      "type": "n8n-nodes-base.switch",
+      "position": [
+        -528,
+        208
+      ],
+      "typeVersion": 1,
+      "id": "0abd10a8-54ae-4e4e-b1a3-b6055693ea0a"
+    },
+    {
+      "parameters": {
+        "fromEmail": "={{ $json.email }}",
+        "toEmail": "={{ $json.email }}",
+        "subject": "Update on your application at Our Company!",
+        "html": "=<div style=\"font-family: Arial, sans-serif; color: #333; line-height: 1.6; max-width: 600px; margin: 0 auto; border: 1px solid #e0e0e0; border-radius: 8px; overflow: hidden;\">\n    <div style=\"background-color: #28a745; padding: 20px; text-align: center; color: white;\">\n        <h2 style=\"margin: 0; font-weight: normal;\">Application Update: Good News!</h2>\n    </div>\n    <div style=\"padding: 30px;\">\n        <p>Hi <strong>{{ $json.name }}</strong>,</p>\n        <p>Thank you for taking the time to apply for the <strong>{{ $json.job_title }}</strong> position at Our Company.</p>\n        <p>We have reviewed your profile and were thoroughly impressed by your background. Our initial screening highlighted your strong alignment with our core technical requirements, and we are excited to move you forward in the hiring process!</p>\n        <p><strong>Next Steps:</strong><br>\n        One of our recruiters will be reaching out to you shortly with a calendar link to schedule an introductory video call. This will be a great opportunity to discuss your experience in more detail and answer any questions you might have about the team.</p>\n        <p>We are looking forward to speaking with you soon!</p>\n        <br>\n        <p>Best regards,<br>\n        <strong>The Hiring Team</strong><br>\n        Our Company</p>\n    </div>\n    <div style=\"background-color: #f9f9f9; padding: 15px; text-align: center; font-size: 12px; color: #777;\">\n        This is an automated message, but please reply directly if you have any immediate questions.\n    </div>\n</div>",
+        "options": {}
+      },
+      "name": "Send an Email",
+      "type": "n8n-nodes-base.emailSend",
+      "typeVersion": 2.1,
+      "position": [
+        -160,
+        112
+      ],
+      "id": "b7556e83-7ba5-409d-8f91-42f11294dcc1",
+      "credentials": {
+        "smtp": {
+          "id": "REPLACED_SMTP_CREDENTIAL_ID",
+          "name": "SMTP account"
+        }
+      }
+    },
+    {
+      "parameters": {
+        "fromEmail": "={{ $json.email }}",
+        "toEmail": "={{ $json.email }}",
+        "subject": "Update on your application at Our Company!",
+        "html": "=<div style=\"font-family: Arial, sans-serif; color: #333; line-height: 1.6; max-width: 600px; margin: 0 auto; border: 1px solid #e0e0e0; border-radius: 8px; overflow: hidden;\">\n    <div style=\"background-color: #f4f4f4; padding: 20px; text-align: center; color: #333; border-bottom: 2px solid #ddd;\">\n        <h2 style=\"margin: 0; font-weight: normal;\">Application Update</h2>\n    </div>\n    <div style=\"padding: 30px;\">\n        <p>Hi <strong>{{ $json.name }}</strong>,</p>\n        <p>Thank you for taking the time to apply for the <strong>{{ $json.job_title }}</strong> position, and for your interest in joining Our Company.</p>\n        <p>We received many strong applications for this role, and after careful consideration, we have decided to move forward with other candidates whose current profiles more closely match the specific needs of this position at this time.</p>\n        <p>We truly appreciate the time and effort you put into your application. We will keep your resume in our database and may reach out if a future opening strongly aligns with your background and skill set.</p>\n        <p>We wish you the absolute best in your continued job search and future professional endeavors.</p>\n        <br>\n        <p>Best regards,<br>\n        <strong>The Hiring Team</strong><br>\n        Our Company</p>\n    </div>\n    <div style=\"background-color: #f9f9f9; padding: 15px; text-align: center; font-size: 12px; color: #777;\">\n        Please note: This email inbox is not actively monitored.\n    </div>\n</div>",
+        "options": {}
+      },
+      "name": "Send an Email2",
+      "type": "n8n-nodes-base.emailSend",
+      "typeVersion": 2.1,
+      "position": [
+        -160,
+        272
+      ],
+      "id": "a27ad33e-6de3-4d82-a6f4-3dbd80eb2143",
+      "credentials": {
+        "smtp": {
+          "id": "REPLACED_SMTP_CREDENTIAL_ID",
+          "name": "SMTP account"
+        }
+      }
+    }
+  ],
+  "pinData": {},
+  "connections": {
+    "Webhook (Decision)": {
+      "main": [
+        [
+          {
+            "node": "Postgres: Update App",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Postgres: Update App": {
+      "main": [
+        [
+          {
+            "node": "Switch: Decision",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Switch: Decision": {
+      "main": [
+        [
+          {
+            "node": "Send an Email",
+            "type": "main",
+            "index": 0
+          }
+        ],
+        [
+          {
+            "node": "Send an Email2",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    }
+  },
+  "active": true,
+  "settings": {
+    "executionOrder": "v1",
+    "binaryMode": "separate"
+  }
+}

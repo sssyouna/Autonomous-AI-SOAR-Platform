@@ -1,0 +1,259 @@
+{
+  "name": "Workflow 1: Application Intake (PDF Version)",
+  "nodes": [
+    {
+      "parameters": {
+        "httpMethod": "POST",
+        "path": "application-intake",
+        "options": {}
+      },
+      "name": "Webhook (Intake)",
+      "type": "n8n-nodes-base.webhook",
+      "position": [
+        -432,
+        352
+      ],
+      "typeVersion": 1,
+      "id": "ed9be781-1f2c-4b42-85bb-e64a16ceb4fd",
+      "webhookId": "bab50331-d202-4ec5-a5e0-a1ad5111dc67"
+    },
+    {
+      "parameters": {
+        "operation": "pdf",
+        "binaryPropertyName": "cv_file",
+        "options": {}
+      },
+      "name": "Extract from File",
+      "type": "n8n-nodes-base.extractFromFile",
+      "position": [
+        -208,
+        352
+      ],
+      "typeVersion": 1,
+      "id": "1f6e56dd-cdf2-4a7c-8cd0-bf2453a5eb96"
+    },
+    {
+      "parameters": {
+        "jsCode": "const formData = $('Webhook (Intake)').first().json.body;\n// This grabs the text extracted by the PDF node\nconst extractedText = $input.first().json.text || \"\";\n\n// Simple check: if we have an email and some CV text, it's valid.\nconst isValid = (formData.email && extractedText.length > 10) ? true : false;\n\nreturn {\n  json: {\n    name: formData.name,\n    email: formData.email,\n    job_title: formData.job_title,\n    years_experience: formData.years_experience,\n    cv_text: extractedText,\n    is_valid: isValid\n  }\n};"
+      },
+      "name": "Validate & Merge",
+      "type": "n8n-nodes-base.code",
+      "position": [
+        16,
+        352
+      ],
+      "typeVersion": 2,
+      "id": "b804724e-a332-4c51-9e42-bd3265a5a5a9"
+    },
+    {
+      "parameters": {
+        "conditions": {
+          "boolean": [
+            {
+              "value1": "={{ $json.is_valid }}",
+              "value2": true
+            }
+          ]
+        }
+      },
+      "name": "Is Valid?",
+      "type": "n8n-nodes-base.if",
+      "position": [
+        176,
+        256
+      ],
+      "typeVersion": 1,
+      "id": "bf38c6fa-72b0-49e2-b089-a2d52ec8b2f6"
+    },
+    {
+      "parameters": {
+        "schema": "public",
+        "table": "applications",
+        "columns": [
+          "name",
+          "email",
+          "job_title",
+          "years_experience",
+          "cv_text",
+          "status"
+        ],
+        "mappingMode": "autoMapInputData",
+        "value": {
+          "id": 0,
+          "years_experience": 0,
+          "ai_score": 0
+        },
+        "matchingColumns": [
+          "id"
+        ]
+      },
+      "name": "Postgres: Insert App",
+      "type": "n8n-nodes-base.postgres",
+      "position": [
+        672,
+        240
+      ],
+      "typeVersion": 2.2,
+      "id": "356a125f-0891-4e5c-bfaa-ea48b8b28b63",
+      "credentials": {
+        "postgres": {
+          "id": "REPLACED_POSTGRES_CREDENTIAL_ID",
+          "name": "Postgres account"
+        }
+      }
+    },
+    {
+      "parameters": {
+        "method": "POST",
+        "url": "http://n8n:5678/webhook/cv-analyzer",
+        "sendBody": true,
+        "bodyParameters": {
+          "parameters": [
+            {
+              "name": "application_id",
+              "value": "={{ $json.id }}"
+            },
+            {
+              "name": "cv_text",
+              "value": "={{ $json.cv_text }}"
+            },
+            {
+              "name": "job_title",
+              "value": "={{ $json.job_title }}"
+            }
+          ]
+        },
+        "options": {}
+      },
+      "name": "Trigger Workflow 2",
+      "type": "n8n-nodes-base.httpRequest",
+      "position": [
+        880,
+        240
+      ],
+      "typeVersion": 4.1,
+      "id": "a090b03e-0c50-4716-bbd5-a0554a25eb78"
+    },
+    {
+      "parameters": {
+        "assignments": {
+          "assignments": [
+            {
+              "id": "8892452d-4110-4cec-9cc4-2edf8e7ba77a",
+              "name": "name",
+              "value": "={{ $node[\"Is Valid?\"].json[\"name\"] }}",
+              "type": "string"
+            },
+            {
+              "id": "ed03f446-9946-4710-8bce-f53cecbbca38",
+              "name": "email",
+              "value": "={{ $node[\"Is Valid?\"].json[\"email\"] }}",
+              "type": "string"
+            },
+            {
+              "id": "29d90b76-5f9d-4fa9-bac5-e38041e277d7",
+              "name": "job_title",
+              "value": "={{ $node[\"Is Valid?\"].json[\"job_title\"] }}",
+              "type": "string"
+            },
+            {
+              "id": "4ac8f103-cc2e-4a14-8040-4808f06612ce",
+              "name": "years_experience",
+              "value": "={{ $node[\"Is Valid?\"].json[\"years_experience\"] }}",
+              "type": "string"
+            },
+            {
+              "id": "562fabd4-4d6b-41b5-a357-1adb92afe91d",
+              "name": "cv_text",
+              "value": "={{ $node[\"Is Valid?\"].json[\"cv_text\"] }}",
+              "type": "string"
+            }
+          ]
+        },
+        "options": {}
+      },
+      "name": "Edit Fields",
+      "type": "n8n-nodes-base.set",
+      "typeVersion": 3.4,
+      "position": [
+        464,
+        240
+      ],
+      "id": "56429a50-6df9-40ad-8af6-a1ab08969fd2"
+    }
+  ],
+  "pinData": {},
+  "connections": {
+    "Webhook (Intake)": {
+      "main": [
+        [
+          {
+            "node": "Extract from File",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Extract from File": {
+      "main": [
+        [
+          {
+            "node": "Validate & Merge",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Validate & Merge": {
+      "main": [
+        [
+          {
+            "node": "Is Valid?",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Is Valid?": {
+      "main": [
+        [
+          {
+            "node": "Edit Fields",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Postgres: Insert App": {
+      "main": [
+        [
+          {
+            "node": "Trigger Workflow 2",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Edit Fields": {
+      "main": [
+        [
+          {
+            "node": "Postgres: Insert App",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    }
+  },
+  "active": true,
+  "settings": {
+    "executionOrder": "v1",
+    "binaryMode": "separate"
+  }
+}
