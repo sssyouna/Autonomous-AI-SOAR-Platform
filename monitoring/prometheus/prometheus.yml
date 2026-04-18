@@ -1,0 +1,43 @@
+global:
+  scrape_interval: 15s
+  evaluation_interval: 15s
+  external_labels:
+    project: 'ai-resume-analyzer'
+
+# Load alert rules
+rule_files:
+  - /etc/prometheus/alerts.yml
+
+# Send alerts to Alertmanager
+alerting:
+  alertmanagers:
+    - static_configs:
+        - targets: ['alertmanager:9093']
+
+scrape_configs:
+
+  # ── Prometheus self-monitoring ──────────────────────────────────────────────
+  - job_name: 'prometheus'
+    static_configs:
+      - targets: ['localhost:9090']
+
+  # ── n8n workflow engine ─────────────────────────────────────────────────────
+  # Requires N8N_METRICS=true in docker-compose environment
+  - job_name: 'n8n'
+    static_configs:
+      - targets: ['n8n:5678']
+    metrics_path: '/metrics'
+    scrape_interval: 10s
+
+  # ── PostgreSQL via exporter ─────────────────────────────────────────────────
+  - job_name: 'postgres'
+    static_configs:
+      - targets: ['postgres-exporter:9187']
+    scrape_interval: 30s
+
+  # ── Nginx (via stub_status — optional, requires nginx config tweak) ─────────
+  # Uncomment if you add stub_status to your nginx config:
+  # - job_name: 'nginx'
+  #   static_configs:
+  #     - targets: ['nginx:8080']
+  #   metrics_path: '/stub_status'

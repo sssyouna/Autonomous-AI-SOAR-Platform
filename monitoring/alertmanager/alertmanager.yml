@@ -1,0 +1,61 @@
+global:
+  # How long to wait before re-sending a resolved alert
+  resolve_timeout: 5m
+  # SMTP settings — replace with your mail provider
+  smtp_smarthost: 'smtp.gmail.com:587'
+  smtp_from: 'younessibnabdeslam@gmail.com'  # ← Replace with your email
+  smtp_auth_username: 'younessibnabdeslam@gmail.com'  # ← Replace with your email
+  smtp_auth_password: '${SMTP_PASSWORD}'   # set in .env
+  smtp_require_tls: true
+
+# Suppress duplicate alerts within this window
+inhibit_rules:
+  # If n8n is completely down, suppress individual workflow failure alerts
+  - source_matchers:
+      - alertname = "N8nDown"
+    target_matchers:
+      - alertname = "N8nWorkflowFailed"
+    equal: [job]
+
+route:
+  # Default receiver for any alert that doesn't match a sub-route
+  receiver: 'email-alerts'
+  group_by: ['alertname', 'job']
+  group_wait: 30s        # Wait 30s to batch alerts in the same group
+  group_interval: 5m     # Send follow-ups every 5m if still firing
+  repeat_interval: 4h    # Re-notify every 4h if still unresolved
+
+  routes:
+    # Critical alerts (n8n down, postgres down) → immediate notification
+    - matchers:
+        - severity = "critical"
+      receiver: 'email-alerts'
+      group_wait: 0s
+      repeat_interval: 1h
+
+    # Warnings → normal batching
+    - matchers:
+        - severity = "warning"
+      receiver: 'email-alerts'
+
+receivers:
+  - name: 'email-alerts'
+    email_configs:
+      - to: 'younessibnabdeslam@gmail.com'    # ← replace with your address
+        send_resolved: true
+        headers:
+          Subject: '[{{ .Status | toUpper }}] {{ .CommonLabels.alertname }} — AI Resume Analyzer'
+        html: |
+          {{ range .Alerts }}
+          <b>Alert:</b> {{ .Annotations.summary }}<br>
+          <b>Severity:</b> {{ .Labels.severity }}<br>
+          <b>Details:</b> {{ .Annotations.description }}<br>
+          <b>Status:</b> {{ .Status }}<br>
+          <hr>
+          {{ end }}
+
+  # Optional: Slack or generic webhook (uncomment to enable)
+  - name: 'webhook-alerts'
+    webhook_configs:
+    - url: 'https://hooks.slack.com/services/YOUR/SLACK/WEBHOOK'
+      send_resolved: true

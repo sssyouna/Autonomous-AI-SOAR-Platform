@@ -1,0 +1,91 @@
+groups:
+
+  # ── n8n Workflow Alerts ───────────────────────────────────────────────────────
+  - name: n8n_alerts
+    rules:
+
+      # n8n is completely unreachable
+      - alert: N8nDown
+        expr: up{job="n8n"} == 0
+        for: 1m
+        labels:
+          severity: critical
+        annotations:
+          summary: "n8n is down"
+          description: "n8n has been unreachable for more than 1 minute. Webhooks and scheduled workflows will not run."
+
+      # Any workflow execution fails
+      - alert: N8nWorkflowFailed
+        expr: increase(n8n_workflow_failed_total[5m]) > 0
+        for: 0m
+        labels:
+          severity: warning
+        annotations:
+          summary: "n8n workflow execution failed"
+          description: "{{ $value }} workflow execution(s) failed in the last 5 minutes. Check n8n logs."
+
+      # High failure rate (>20% of executions failing)
+      - alert: N8nHighFailureRate
+        expr: |
+          (
+            rate(n8n_workflow_failed_total[10m])
+            /
+            (rate(n8n_workflow_success_total[10m]) + rate(n8n_workflow_failed_total[10m]))
+          ) > 0.2
+        for: 5m
+        labels:
+          severity: critical
+        annotations:
+          summary: "n8n failure rate above 20%"
+          description: "More than 20% of workflow executions are failing over the last 10 minutes."
+
+  # ── PostgreSQL Alerts ─────────────────────────────────────────────────────────
+  - name: postgres_alerts
+    rules:
+
+      # Postgres exporter can't reach the database
+      - alert: PostgresDown
+        expr: up{job="postgres"} == 0
+        for: 1m
+        labels:
+          severity: critical
+        annotations:
+          summary: "PostgreSQL is unreachable"
+          description: "The postgres-exporter cannot connect to PostgreSQL. Application writes will fail."
+
+      # Too many open connections (>80% of max_connections)
+      - alert: PostgresHighConnections
+        expr: |
+          pg_stat_activity_count
+          / pg_settings_max_connections
+          > 0.8
+        for: 5m
+        labels:
+          severity: warning
+        annotations:
+          summary: "PostgreSQL connection usage above 80%"
+          description: "PostgreSQL is using {{ $value | humanizePercentage }} of available connections."
+
+      # Database size growing beyond 1 GB (tune to your disk)
+      - alert: PostgresDatabaseSizeLarge
+        expr: pg_database_size_bytes{datname="resume_analyzer"} > 1073741824
+        for: 0m
+        labels:
+          severity: warning
+        annotations:
+          summary: "PostgreSQL database exceeds 1 GB"
+          description: "The resume_analyzer database is {{ $value | humanize1024 }}B. Consider archiving old applications."
+
+  # ── Infrastructure Alerts ─────────────────────────────────────────────────────
+  - name: infra_alerts
+    rules:
+
+      # Prometheus itself can't scrape a target for 3 minutes
+      - alert: TargetDown
+        expr: up == 0
+        for: 3m
+        labels:
+          severity: warning
+        annotations:
+          summary: "Scrape target {{ $labels.job }} is down"
+          description: "Prometheus cannot reach {{ $labels.job }} ({{ $labels.instance }})."
