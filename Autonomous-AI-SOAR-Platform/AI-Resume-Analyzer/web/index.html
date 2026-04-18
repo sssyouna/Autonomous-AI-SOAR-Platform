@@ -1,0 +1,90 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Job Application Portal</title>
+    <style>
+        body { font-family: Arial, sans-serif; background-color: #f4f7f6; display: flex; justify-content: center; padding: 40px; }
+        .container { background: white; padding: 30px; border-radius: 8px; box-shadow: 0 4px 8px rgba(0,0,0,0.1); width: 100%; max-width: 500px; }
+        h2 { margin-top: 0; color: #333; }
+        label { font-weight: bold; margin-top: 15px; display: block; color: #555; }
+        input, select { width: 100%; padding: 10px; margin-top: 5px; border: 1px solid #ccc; border-radius: 4px; box-sizing: border-box; }
+        input[type="file"] { padding: 10px 0; border: none; }
+        button { margin-top: 20px; width: 100%; padding: 12px; background-color: #007bff; color: white; border: none; border-radius: 4px; font-size: 16px; cursor: pointer; }
+        button:hover { background-color: #0056b3; }
+        #status { margin-top: 15px; font-weight: bold; text-align: center; }
+    </style>
+</head>
+<body>
+
+<div class="container">
+    <h2>Apply for a Position</h2>
+    <form id="applicationForm" enctype="multipart/form-data">
+        <label for="name">Full Name:</label>
+        <input type="text" id="name" required>
+
+        <label for="email">Email Address:</label>
+        <input type="email" id="email" required>
+
+        <label for="job_title">Position:</label>
+        <select id="job_title" required>
+            <option value="Software Engineer">Software Engineer</option>
+            <option value="Cybersecurity Analyst">Cybersecurity Analyst</option>
+        </select>
+
+        <label for="years_experience">Years of Experience:</label>
+        <input type="number" id="years_experience" required>
+
+        <label for="cv_file">Upload CV (PDF only):</label>
+        <input type="file" id="cv_file" accept=".pdf" required>
+
+        <button type="submit">Submit Application</button>
+        <div id="status"></div>
+    </form>
+</div>
+
+<script>
+    document.getElementById('applicationForm').addEventListener('submit', async function(e) {
+        e.preventDefault();
+        
+        const statusDiv = document.getElementById('status');
+        statusDiv.innerText = "Uploading and analyzing PDF...";
+        statusDiv.style.color = "orange";
+
+        const formData = new FormData();
+        formData.append('name', document.getElementById('name').value);
+        formData.append('email', document.getElementById('email').value);
+        formData.append('job_title', document.getElementById('job_title').value);
+        formData.append('years_experience', document.getElementById('years_experience').value);
+        
+        const fileInput = document.getElementById('cv_file');
+        formData.append('cv_file', fileInput.files[0]);
+
+        // REPLACE WITH YOUR N8N PRODUCTION WEBHOOK URL
+        // For local development, use relative path (proxied through Nginx)
+        const WEBHOOK_URL = "/webhook/application-intake"; 
+
+        try {
+            const response = await fetch(WEBHOOK_URL, {
+                method: "POST",
+                body: formData
+            });
+
+            if(response.ok) {
+                statusDiv.innerText = "✅ Application processed successfully!";
+                statusDiv.style.color = "green";
+                document.getElementById('applicationForm').reset();
+            } else {
+                statusDiv.innerText = "❌ Error submitting application.";
+                statusDiv.style.color = "red";
+            }
+        } catch (error) {
+            statusDiv.innerText = "❌ Network error. Check your connection or n8n status.";
+            statusDiv.style.color = "red";
+        }
+    });
+</script>
+
+</body>
+</html>
